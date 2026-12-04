@@ -1,0 +1,65 @@
+{
+  "dataset": "S9_dataset_enriquecido_2025.csv",
+  "modelo": "HistGradientBoostingClassifier",
+  "max_iter": 100,
+  "semillas": [
+    42,
+    123,
+    2026
+  ],
+  "escenarios": {
+    "A_Original": [
+      "COD_GRADO",
+      "GEN_ALU",
+      "COD_DEPE",
+      "RURAL_RBD",
+      "COD_JOR",
+      "COD_REG_RBD",
+      "COD_REG_ALU",
+      "EDAD_ALU"
+    ],
+    "B_Historico": [
+      "COD_GRADO",
+      "GEN_ALU",
+      "COD_DEPE",
+      "RURAL_RBD",
+      "COD_JOR",
+      "COD_REG_RBD",
+      "COD_REG_ALU",
+      "EDAD_ALU",
+      "PROM_GRAL_2024",
+      "ASISTENCIA_2024",
+      "REPROBADO_2024",
+      "RETIRO_2024",
+      "TIENE_HISTORIAL_2024"
+    ],
+    "C_Historico_ampliado": [
+      "COD_GRADO",
+      "GEN_ALU",
+      "COD_DEPE",
+      "RURAL_RBD",
+      "COD_JOR",
+      "COD_REG_RBD",
+      "COD_REG_ALU",
+      "EDAD_ALU",
+      "PROM_GRAL_2024",
+      "ASISTENCIA_2024",
+      "REPROBADO_2024",
+      "RETIRO_2024",
+      "TIENE_HISTORIAL_2024",
+      "CAMBIO_ESTABLECIMIENTO"
+    ]
+  },
+  "balanceo": "Ponderacion de clases",
+  "particion": "S4_02_resultados\\indices_particion.npz",
+  "entrenamiento": 540495,
+  "validacion": 115820,
+  "prueba_reservada": 115821,
+  "test_evaluado_en_este_experimento": false,
+  "imputacion_numerica": "Mediana de train",
+  "indicadores_faltantes_numericos": true,
+  "imputacion_binaria": -1,
+  "metrica_principal": "Average Precision",
+  "metrica_secundaria": "ROC-AUC",
+  "escenario_C": "Experimental, sujeto a validacion temporal"
+}

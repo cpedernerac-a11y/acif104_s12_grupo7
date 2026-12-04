@@ -1,0 +1,60 @@
+{
+  "dataset": "S9_dataset_enriquecido_2025.csv",
+  "escenario": "B_Historico",
+  "variables": [
+    "COD_GRADO",
+    "GEN_ALU",
+    "COD_DEPE",
+    "RURAL_RBD",
+    "COD_JOR",
+    "COD_REG_RBD",
+    "COD_REG_ALU",
+    "EDAD_ALU",
+    "PROM_GRAL_2024",
+    "ASISTENCIA_2024",
+    "REPROBADO_2024",
+    "RETIRO_2024",
+    "TIENE_HISTORIAL_2024"
+  ],
+  "caracteristicas_transformadas": 59,
+  "semillas": [
+    42,
+    123,
+    2026
+  ],
+  "arquitecturas": [
+    "MLP_Base",
+    "MLP_Profunda",
+    "Red_Residual"
+  ],
+  "detalle_arquitecturas": {
+    "MLP_Base": "Dense 64-32 ReLU",
+    "MLP_Profunda": "Dense 128-64-32 ReLU, L2=0.0001, Dropout=0.20",
+    "Red_Residual": "Proyeccion Dense 64 ReLU, bloque residual Dense 64-64, L2=0.0001"
+  },
+  "epocas_maximas": 40,
+  "paciencia": 7,
+  "batch_size": 1024,
+  "optimizador": "Adam",
+  "learning_rate": 0.0005,
+  "funcion_perdida": "binary_crossentropy",
+  "balanceo": "Ponderacion de clases",
+  "pesos_clase": {
+    "0": 0.5076967730663666,
+    "1": 32.9811447400537
+  },
+  "metrica_seleccion": "Average Precision",
+  "early_stopping": "val_average_precision",
+  "umbral_comparativo": 0.5,
+  "particion": "S4_02_resultados\\indices_particion.npz",
+  "entrenamiento": 540495,
+  "validacion": 115820,
+  "prueba_reservada": 115821,
+  "test_evaluado_en_este_experimento": false,
+  "tensorflow": "2.21.0",
+  "gpu_disponible": false,
+  "hilos_intra_op": 8,
+  "hilos_inter_op": 2,
+  "experimentos": 9,
+  "tiempo_total_segundos": 311.91524529998424
+}

@@ -1,0 +1,64 @@
+{
+  "dataset": "S9_dataset_enriquecido_2025.csv",
+  "escenario": "B_Historico",
+  "variables": [
+    "COD_GRADO",
+    "GEN_ALU",
+    "COD_DEPE",
+    "RURAL_RBD",
+    "COD_JOR",
+    "COD_REG_RBD",
+    "COD_REG_ALU",
+    "EDAD_ALU",
+    "PROM_GRAL_2024",
+    "ASISTENCIA_2024",
+    "REPROBADO_2024",
+    "RETIRO_2024",
+    "TIENE_HISTORIAL_2024"
+  ],
+  "caracteristicas_transformadas": 59,
+  "semillas": [
+    42,
+    123,
+    2026
+  ],
+  "tecnicas_balanceo": [
+    "Sin_balanceo",
+    "Ponderacion",
+    "Oversampling",
+    "Undersampling"
+  ],
+  "umbral_comparativo": 0.5,
+  "metrica_principal": "Average Precision",
+  "particion": "S4_02_resultados\\indices_particion.npz",
+  "entrenamiento": 540495,
+  "validacion": 115820,
+  "prueba_reservada": 115821,
+  "test_evaluado_en_este_experimento": false,
+  "preprocesamiento": "Ajustado exclusivamente con train antes del balanceo",
+  "modelos": {
+    "Regresion_Logistica": {
+      "max_iter": 1000,
+      "solver": "lbfgs"
+    },
+    "Random_Forest": {
+      "n_estimators": 100,
+      "max_depth": 15,
+      "min_samples_leaf": 5,
+      "n_jobs": 4
+    },
+    "HistGradientBoosting": {
+      "max_iter": 100,
+      "early_stopping": false
+    }
+  },
+  "recursos_computacionales": {
+    "procesador": "Intel Core i7-11800H",
+    "nucleos": 8,
+    "procesadores_logicos": 16,
+    "ram_total_gb": 15.67,
+    "ram_disponible_previa_gb": 5.98
+  },
+  "experimentos": 36,
+  "tiempo_total_segundos": 447.8096832000301
+}
