@@ -57,7 +57,22 @@ class TestAPI(unittest.TestCase):
         despues = self.get('/monitor')
         self.assertGreaterEqual(despues['predicciones'], antes['predicciones'] + 1)
         self.assertGreaterEqual(despues['solicitudes'], antes['solicitudes'] + 1)
-        self.assertFalse(despues['persistencia'])
+        self.assertTrue(despues['persistencia'])
+        self.assertIn('almacenamiento', despues)
+
+    def test_desvios(self):
+        # 30 solicitudes con el mismo perfil: su distribucion difiere del entrenamiento,
+        # por lo que el monitoreo debe calcular el PSI y marcar un desvio.
+        for _ in range(30):
+            self.post('/predict', PERFIL)
+        m = self.get('/monitor')
+        d = m['desvios']
+        self.assertTrue(d['disponible'])
+        self.assertIn('score', d['variables'])
+        self.assertTrue(all(math.isfinite(v['psi']) for v in d['variables'].values()))
+        # Con una base de monitoreo nueva, las solicitudes son casi todas iguales y el desvio debe detectarse.
+        if m['predicciones'] <= 40:
+            self.assertTrue(d['alerta_desvio'])
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

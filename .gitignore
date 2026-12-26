@@ -16,3 +16,4 @@ __pycache__/
 *.joblib
 !S9_13_resultados_hiperparametros_dl/modelo_MLP_Profunda_Dropout_alto_42.keras
 !S9_13_resultados_hiperparametros_dl/preprocesador_train.joblib
+monitoreo/*.sqlite

@@ -37,7 +37,7 @@ from sklearn.metrics import (
 # 1. CONFIGURACION
 # ============================================================
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parents[1] / "datasets"  # carpeta de trabajo de datos
 
 DATASET = BASE / "S9_dataset_enriquecido_2025.csv"
 

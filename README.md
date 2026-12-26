@@ -1,6 +1,6 @@
 # Sistema de alerta temprana de retiro escolar
 
-**Universidad Andrés Bello · Aprendizaje de Máquinas (ACIF104) · Fase 3 · Semana 9 · Equipo 7**
+**Universidad Andrés Bello · Aprendizaje de Máquinas (ACIF104) · Entrega final · Semana 12 · Grupo 7 (trabajo individual: Cristian Pedernera)**
 
 ## 1. Descripción
 
@@ -19,7 +19,7 @@ flowchart TD
     P --> M[MLP profunda]
     M --> R[Puntuación y umbral 0.78]
     B --> S[Explicación SHAP aproximada]
-    B --> O[Monitoreo operacional]
+    B --> O[Monitoreo persistente SQLite + PSI]
 ```
 
 El frontend no carga el modelo. El backend centraliza la validación, transformación de variables, inferencia, explicaciones y monitoreo.
@@ -27,11 +27,12 @@ El frontend no carga el modelo. El backend centraliza la validación, transforma
 ## 3. Organización del repositorio
 
 ```text
-acif104_s9_equipo7/
+acif104_s12_grupo7/
 ├── backend/main.py
 ├── frontend/app.py
-├── datasets/                         # Datos locales no publicados
-├── scripts/                          # Semanas 3, 4, 6 y 9
+├── datasets/                         # Carpeta de trabajo de datos (no se publica)
+├── monitoreo/                        # Referencia de entrenamiento y registro SQLite
+├── scripts/                          # Semanas 3, 4, 6, 9 y 12
 ├── resultados/                       # Evidencias agregadas seleccionadas
 ├── S9_13_resultados_hiperparametros_dl/
 │   ├── modelo_MLP_Profunda_Dropout_alto_42.keras
@@ -83,7 +84,7 @@ Abrir http://127.0.0.1:8501. Mantener ambas terminales abiertas. La documentaci�
 | GET | `/catalogo` | Categorías admitidas por el preprocesador |
 | POST | `/predict` | Puntuación y alerta |
 | POST | `/explain` | Contribuciones individuales aproximadas |
-| GET | `/monitor` | Indicadores operacionales |
+| GET | `/monitor` | Indicadores operacionales persistentes y desvíos (PSI) de puntuaciones y entradas |
 
 Ejemplo de prueba con un perfil ficticio (PowerShell):
 
@@ -124,7 +125,7 @@ Variables originales: COD_GRADO, GEN_ALU, COD_DEPE, RURAL_RBD, COD_JOR, COD_REG_
 
 El preprocesamiento se ajusta exclusivamente con entrenamiento: codificación one-hot, imputación y escalado según el tipo de variable. Las 13 variables producen 59 entradas transformadas.
 
-Se compararon regresión logística, Random Forest e HistGradientBoosting; y tres arquitecturas neuronales (MLP base, MLP profunda y red residual). Se analizaron ausencia de balanceo, ponderación de clases, sobremuestreo y submuestreo. Las comparaciones utilizaron las semillas 42, 123 y 2026 sobre la misma partición.
+Se compararon regresión logística, Random Forest e HistGradientBoosting; y arquitecturas neuronales de tres familias: redes densas (MLP base y MLP profunda), red residual y red con embeddings para las variables categóricas (`scripts/S12_01_red_embeddings.py`, PR-AUC 0.1308 ± 0.0013). Se analizaron ausencia de balanceo, ponderación de clases, sobremuestreo y submuestreo. Las comparaciones utilizaron las semillas 42, 123 y 2026 sobre la misma partición.
 
 ### Modelo seleccionado
 
@@ -134,7 +135,7 @@ MLP profunda con capas densas de 128, 64 y 32 unidades ReLU, regularización L2 
 
 Evaluación en la partición de prueba, sin reajustar el umbral:
 
-| Métrica | Semana 6 | Semana 9 |
+| Métrica | Semana 6 | Final (S9/S12) |
 |---|---:|---:|
 | Average Precision (PR-AUC en archivos) | 0.068185 | 0.138707 |
 | ROC-AUC | 0.745957 | 0.841496 |
@@ -152,25 +153,39 @@ La mejora en detección implica más alertas y mayor carga de revisión. La part
 
 ## 8. Explicabilidad y monitoreo
 
-El análisis global utiliza contribuciones SHAP aproximadas por permutaciones Monte Carlo sobre bloques de variables originales: 500 casos de prueba, 100 referencias empíricas y ocho permutaciones. La muestra contiene solo tres retiros, lo que limita la representatividad de las explicaciones para la clase minoritaria. El grado, promedio histórico, edad y asistencia histórica presentan las mayores contribuciones absolutas medias.
+`scripts/S12_02_shap_estratificado.py` explica una muestra estratificada del conjunto de prueba (250 retiros y 250 no retiros), con 100 referencias empíricas de entrenamiento y ocho permutaciones por caso, y analiza verdaderos positivos y falsos negativos con el umbral 0.78. Reemplaza al análisis de S9_16, cuya muestra aleatoria contenía solo tres retiros. Con la muestra estratificada, el promedio y la asistencia de 2024 son las variables de mayor contribución. Las contribuciones explican la salida del modelo, no relaciones causales.
 
-La aplicación utiliza 100 perfiles sintéticos de referencia y ocho permutaciones, sin distribuir registros individuales de referencia. Por ello, el valor base puede diferir del análisis global. Las contribuciones explican la salida del modelo, no relaciones causales.
+La aplicación utiliza 100 perfiles sintéticos de referencia para las explicaciones individuales, sin distribuir registros reales.
 
-El monitoreo registra predicciones, alertas, puntuación media, solicitudes incorrectas, errores, explicaciones y latencias, con un historial de hasta 100 solicitudes de predicción y explicación. Los contadores se mantienen en memoria y se reinician al detener el backend. No se registran los datos de entrada en ese historial. En una prueba funcional se observaron 64.66 ms para predicción y 787.39 ms para explicación; no son resultados de una prueba de carga.
+**Monitoreo persistente.** El backend guarda cada solicitud (endpoint, estado y latencia) y cada predicción (puntuación, alerta y seis entradas no identificatorias) en `monitoreo/monitoreo.sqlite`, por lo que los indicadores se conservan al reiniciar el servicio. `/monitor` compara la distribución de las puntuaciones y de las entradas principales con la del entrenamiento (`monitoreo/referencia_monitoreo.json`, generada por `scripts/S12_03_referencia_monitoreo.py`) mediante el índice de estabilidad poblacional (PSI): menor a 0.10 estable, 0.10–0.25 desvío moderado y mayor a 0.25 desvío significativo. Se calcula desde 30 predicciones. La ruta de la base se puede cambiar con la variable de entorno `MONITOREO_DB`.
 
-## 9. Código experimental y reproducibilidad
+## 9. Reproducibilidad y orden de ejecución
 
-Los scripts se conservan en `scripts/` en orden de desarrollo: S3 (preparación y ML), S4 (MLP y evaluación), S6 (comparación) y S9_01 a S9_16 (EDA ampliado, historial, comparación, refinamiento, umbral, evaluación y SHAP).
+La aplicación de inferencia no necesita las bases MINEDUC ni reentrenar: basta con los artefactos de `S9_13_resultados_hiperparametros_dl/`, `S9_14_resultados_umbral/` y `monitoreo/referencia_monitoreo.json`.
 
-La aplicación de inferencia no necesita las bases MINEDUC ni ejecutar nuevamente el entrenamiento. Los scripts experimentales conservan sus rutas originales; varios resuelven archivos relativos a la ubicación del propio script. Para repetir los experimentos, utilizar un directorio de trabajo separado, copiar allí los scripts a su raíz, obtener las bases originales y regenerar los datos preparados, índices y artefactos intermedios siguiendo el orden de las etapas. Los resultados publicados en `resultados/` son evidencias, no sustitutos automáticos de los archivos intermedios. No se distribuyen todos los modelos experimentales ni los índices originales. La reproducción integral desde un clon limpio aún no ha sido verificada.
+Para repetir los experimentos, la carpeta `datasets/` funciona como carpeta de trabajo de datos: todos los scripts leen y escriben ahí sus archivos intermedios.
+
+1. Descargar desde Datos Abiertos MINEDUC las bases 2024 y 2025 y copiarlas en `datasets/` con sus nombres originales.
+2. Scripts de las semanas 3 y 4 (preparación, primeros modelos y partición): ejecutarlos con `datasets/` como directorio de trabajo, en orden numérico:
+   ```powershell
+   cd datasets
+   python ..\scripts\S3_01_calidad_dataset_original.py   # ... hasta S3_08
+   python ..\scripts\S4_01_preparacion_datos.py           # ... hasta S4_04 (genera S4_02_resultados\indices_particion.npz)
+   cd ..
+   ```
+3. Scripts de las semanas 6, 9 y 12, desde la raíz del repositorio y en orden numérico: `S6_01` → `S6_02` → `S9_01` … `S9_16` → `S12_01` → `S12_02` → `S12_03`. Cada uno resuelve sus rutas respecto del repositorio, por lo que se puede ejecutar desde cualquier carpeta.
+4. Copiar en `resultados/` las evidencias que se quieran publicar.
+5. Ejecutar las pruebas con el backend levantado: `python -m unittest discover -s tests -v` (siete pruebas).
+
+Los datos de estudiantes, los índices de partición y los modelos experimentales no se publican (ver `.gitignore`).
 
 ## 10. Limitaciones y privacidad
 
 - Prototipo retrospectivo: debe verificarse la disponibilidad temporal de los predictores en una aplicación prospectiva.
 - Puntuaciones no calibradas; no constituyen diagnóstico ni decisión automática.
 - Requiere validación temporal externa, evaluación de equidad y revisión de la capacidad de atención de alertas.
-- Monitoreo operacional, no medición continua de precisión o recall sin etiquetas reales posteriores.
+- El monitoreo detecta desvíos de distribución, pero no mide precisión ni recall en producción sin etiquetas reales posteriores.
 - Servicio local de demostración, sin autenticación ni pruebas de carga; no preparado para exposición pública ni tratamiento de datos reales.
 - No publicar bases de estudiantes, identificadores, índices de partición ni explicaciones individuales de registros reales. Revisar los resultados agregados antes de publicarlos.
 
-Repositorio de la fase anterior: https://github.com/cpedernerac-a11y/prediccion-retiro-escolar-mlp
+Repositorios de fases anteriores: https://github.com/cpedernerac-a11y/acif104_s9_equipo7 (semana 9) y https://github.com/cpedernerac-a11y/prediccion-retiro-escolar-mlp (semana 6).

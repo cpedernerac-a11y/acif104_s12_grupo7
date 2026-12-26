@@ -10,7 +10,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parents[1] / "datasets"  # carpeta de trabajo de datos
 OUT = BASE / 'S9_16_resultados_shap'
 CAT = ['COD_GRADO','GEN_ALU','COD_DEPE','RURAL_RBD','COD_JOR','COD_REG_RBD','COD_REG_ALU']
 NUM = ['EDAD_ALU','PROM_GRAL_2024','ASISTENCIA_2024']

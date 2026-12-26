@@ -2,7 +2,7 @@
 from pathlib import Path
 import pandas as pd
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parents[1] / "datasets"  # carpeta de trabajo de datos
 
 ARCHIVO_2024 = (
     BASE / "20250212_Rendimiento_2024_20250131_WEB.csv"

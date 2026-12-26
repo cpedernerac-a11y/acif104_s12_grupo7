@@ -3,7 +3,7 @@ from pathlib import Path
 import pandas as pd
 import matplotlib.pyplot as plt
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parents[1] / "datasets"  # carpeta de trabajo de datos
 ENTRADA = BASE / "20260210_Rendimiento_2025_20260202_WEB.csv"
 SALIDA = BASE / "S9_02_resultados_consistencia"
 SALIDA.mkdir(exist_ok=True)

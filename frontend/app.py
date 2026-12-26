@@ -88,7 +88,7 @@ if st.button('Evaluar riesgo',type='primary'):
 
 st.divider()
 st.header('Monitoreo operacional')
-st.caption('Contadores desde el inicio del backend. Últimas 100 solicitudes de predicción y explicación, sin datos de entrada. Se reinician al detener el servidor.')
+st.caption('Registro persistente en SQLite (monitoreo/monitoreo.sqlite): los indicadores se conservan al reiniciar el backend. No se guardan identificadores de estudiantes.')
 if st.button('Actualizar monitoreo'):
     pass  # Streamlit vuelve a ejecutar la página.
 try:
@@ -108,8 +108,22 @@ try:
     c.metric('Errores del servidor',m['errores'])
     d.metric('Explicaciones',m['explicaciones'])
     st.caption(f"Estado: {m['estado']} · Modelo: {m['modelo']} · API: {m['version']}")
+    ref = m.get('referencia_entrenamiento')
+    if ref:
+        st.caption(f"Referencia del entrenamiento: {ref['porcentaje_alertas']:.2f}% de alertas y puntuación media {ref['score_medio']:.3f}.")
+    st.subheader('Desvío de distribuciones frente al entrenamiento (PSI)')
+    dv = m.get('desvios', {})
+    if dv.get('disponible'):
+        tabla = pd.DataFrame([{'Variable': k, 'PSI': v['psi'], 'Nivel': v['nivel']} for k, v in dv['variables'].items()])
+        st.dataframe(tabla, hide_index=True)
+        if dv['alerta_desvio']:
+            st.error('Se detectó un desvío significativo (PSI > 0,25): revise si cambió la población atendida antes de confiar en las alertas.')
+        else:
+            st.success('Las distribuciones recientes son coherentes con el entrenamiento.')
+    else:
+        st.info(dv.get('motivo', 'Sin datos suficientes para calcular desvíos.'))
     if m['actividad']:
-        st.dataframe(pd.DataFrame(m['actividad'][::-1]),hide_index=True)
+        st.dataframe(pd.DataFrame(m['actividad']),hide_index=True)
     st.caption('La latencia incluye predicción y explicación. Estas métricas no miden precisión ni recall en producción: se requieren resultados reales posteriores.')
 except (requests.RequestException, ValueError, KeyError):
     st.warning('Monitoreo no disponible.')

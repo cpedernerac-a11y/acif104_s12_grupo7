@@ -23,7 +23,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import average_precision_score, roc_auc_score
 import tensorflow as tf
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parents[1] / "datasets"  # carpeta de trabajo de datos
 DATASET = BASE / "S4_dataset_preparado_2025.csv"
 ORIGEN = BASE / "S4_02_resultados"
 SALIDA = BASE / "S6_02_resultados_comparacion"

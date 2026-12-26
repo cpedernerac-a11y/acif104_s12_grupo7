@@ -4,7 +4,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
 
-SALIDA = Path(__file__).resolve().parent / 'Figura_1_arquitectura_MLP.png'
+SALIDA = Path(__file__).resolve().parents[1] / 'resultados' / 'Figura_1_arquitectura_MLP.png'
 
 fig, ax = plt.subplots(figsize=(9, 10.5))
 fig.patch.set_facecolor('white')

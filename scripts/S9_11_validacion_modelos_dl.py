@@ -8,7 +8,7 @@ import tensorflow as tf
 import numpy as np
 
 CARPETA = (
-    Path(__file__).resolve().parent
+    Path(__file__).resolve().parents[1] / "datasets"
     / "S9_10_resultados_modelos_dl"
 )
 

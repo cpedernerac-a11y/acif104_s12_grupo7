@@ -5,7 +5,7 @@ Requiere S3_dataset_objetivo_2025.csv en la misma carpeta.
 from pathlib import Path
 import pandas as pd
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parents[1] / "datasets"  # carpeta de trabajo de datos
 ENTRADA = BASE / 'S3_dataset_objetivo_2025.csv'
 SALIDA = BASE / 'S4_dataset_preparado_2025.csv'
 REPORTE = BASE / 'S4_01_resumen_depuracion.csv'

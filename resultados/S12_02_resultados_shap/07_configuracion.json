@@ -1,0 +1,18 @@
+{
+  "metodo": "SHAP por permutaciones Monte Carlo por variable original",
+  "version_shap": "0.54.1",
+  "semilla": 42,
+  "referencias": 100,
+  "permutaciones": 8,
+  "muestra_retiro": 250,
+  "muestra_sin_retiro": 250,
+  "baseline": 0.32666710019111633,
+  "error_maximo": 1.1175870895385742e-08,
+  "umbral": 0.78,
+  "tipos": {
+    "VN": 231,
+    "FN": 126,
+    "VP": 124,
+    "FP": 19
+  }
+}

@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 from sklearn.metrics import (average_precision_score, roc_auc_score, confusion_matrix,
     accuracy_score, precision_score, recall_score, f1_score, fbeta_score)
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(__file__).resolve().parents[1] / "datasets"  # carpeta de trabajo de datos
 ORIGEN = BASE / 'S9_13_resultados_hiperparametros_dl'
 SALIDA = BASE / 'S9_14_resultados_umbral'
 SALIDA.mkdir(exist_ok=True)

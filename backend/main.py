@@ -1,8 +1,12 @@
-"""API local del prototipo S9. No entrena ni registra datos personales."""
+"""API local del prototipo (fase final S12). No entrena ni registra datos personales.
+
+El monitoreo se guarda de forma persistente en SQLite (monitoreo/monitoreo.sqlite)
+y compara la distribucion de puntuaciones y entradas con el entrenamiento (PSI)."""
 from pathlib import Path
 import json
+import os
+import sqlite3
 import time
-from collections import deque
 from datetime import datetime, timezone
 from threading import Lock
 from typing import Literal
@@ -28,7 +32,7 @@ if hasattr(encoder,'steps'):
     encoder = encoder.steps[-1][1]
 CATALOGO = {c: [str(v) for v in values] for c,values in zip(CAT,encoder.categories_)}
 lock = Lock()
-app = FastAPI(title='Prediccion de retiro escolar', version='9.0')
+app = FastAPI(title='Prediccion de retiro escolar', version='12.0')
 
 class Estudiante(BaseModel):
     model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
@@ -87,10 +91,7 @@ def predict(estudiante: Estudiante):
     if not np.isfinite(score) or not 0 <= score <= 1:
         raise HTTPException(500,'Puntuacion invalida')
     alerta = score >= CONFIG['umbral']
-    with monitor_lock:
-        stats["predicciones"] += 1
-        stats["alertas"] += int(alerta)
-        stats["suma_scores"] += score
+    registrar_prediccion(estudiante, score, alerta)
     return {'score':score,'umbral':CONFIG['umbral'],'alerta':alerta,'score_calibrado':False,'modelo':'MLP_Profunda_Dropout_alto_42','aviso':'Puntuacion de riesgo no calibrada; no constituye diagnostico ni decision automatica.'}
 
 
@@ -138,11 +139,72 @@ def explain(estudiante: Estudiante):
     return {'score':score,'baseline':baseline,'error':float(error),'referencia':'100 perfiles sinteticos; 8 permutaciones', 'contribuciones':dict(zip(VARIABLES,phi.tolist()))}
 
 
-# Monitoreo operacional en memoria: no guarda entradas ni identificadores.
+# ---------------------------------------------------------------------------
+# Monitoreo persistente (SQLite): sin identificadores personales.
+# ---------------------------------------------------------------------------
+DB_PATH = Path(os.environ.get('MONITOREO_DB', BASE / 'monitoreo' / 'monitoreo.sqlite'))
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+REF_PATH = BASE / 'monitoreo' / 'referencia_monitoreo.json'
+REFERENCIA = json.loads(REF_PATH.read_text(encoding='utf-8')) if REF_PATH.exists() else None
+MIN_DRIFT = 30  # solicitudes minimas para calcular el PSI
 monitor_lock = Lock()
-stats = dict(predicciones=0, alertas=0, suma_scores=0.0, solicitudes=0,
-             incorrectas=0, errores=0, suma_ms=0.0, explicaciones=0)
-actividad = deque(maxlen=100)
+
+def _conexion():
+    con = sqlite3.connect(DB_PATH, timeout=10)
+    con.execute("""CREATE TABLE IF NOT EXISTS solicitudes(
+        id INTEGER PRIMARY KEY, fecha_utc TEXT, endpoint TEXT, estado INTEGER, latencia_ms REAL)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS predicciones(
+        id INTEGER PRIMARY KEY, fecha_utc TEXT, score REAL, alerta INTEGER, COD_GRADO TEXT, COD_DEPE TEXT,
+        EDAD_ALU REAL, PROM_GRAL_2024 REAL, ASISTENCIA_2024 REAL, TIENE_HISTORIAL_2024 TEXT)""")
+    return con
+
+with _conexion() as _c:
+    pass
+
+def registrar_prediccion(e: Estudiante, score: float, alerta: bool):
+    with monitor_lock, _conexion() as con:
+        con.execute('INSERT INTO predicciones(fecha_utc,score,alerta,COD_GRADO,COD_DEPE,EDAD_ALU,PROM_GRAL_2024,'
+                    'ASISTENCIA_2024,TIENE_HISTORIAL_2024) VALUES (?,?,?,?,?,?,?,?,?)',
+                    (datetime.now(timezone.utc).isoformat(), score, int(alerta), str(e.COD_GRADO), str(e.COD_DEPE),
+                     e.EDAD_ALU, e.PROM_GRAL_2024, e.ASISTENCIA_2024, str(e.TIENE_HISTORIAL_2024)))
+
+def _psi(esperado, observado):
+    esperado = np.clip(np.asarray(esperado, float), 1e-4, None)
+    observado = np.clip(np.asarray(observado, float), 1e-4, None)
+    return float(np.sum((observado - esperado) * np.log(observado / esperado)))
+
+def _nivel(psi):
+    return 'estable' if psi < .10 else ('desvio moderado' if psi < .25 else 'desvio significativo')
+
+def _psi_continua(valores, ref):
+    v = pd.Series(valores, dtype=float).dropna()
+    if len(v) < MIN_DRIFT:
+        return None
+    cortes = [-np.inf if c is None and i == 0 else (np.inf if c is None else c) for i, c in enumerate(ref['cortes'])]
+    obs = pd.cut(v, cortes, include_lowest=True).value_counts(normalize=True, sort=False).to_numpy()
+    return _psi(ref['proporciones'], obs)
+
+def _psi_categorica(valores, ref):
+    v = pd.Series(valores, dtype=str)
+    if len(v) < MIN_DRIFT:
+        return None
+    obs = v.value_counts(normalize=True)
+    cats = sorted(set(ref) | set(obs.index))
+    return _psi([ref.get(c, 0) for c in cats], [obs.get(c, 0) for c in cats])
+
+def calcular_desvios(df):
+    if REFERENCIA is None or len(df) < MIN_DRIFT:
+        return {'disponible': False, 'motivo': f'Se requieren al menos {MIN_DRIFT} predicciones registradas',
+                'predicciones_registradas': int(len(df))}
+    filas = {'score': _psi_continua(df['score'], REFERENCIA['score'])}
+    for c, r in REFERENCIA['continuas'].items():
+        filas[c] = _psi_continua(df[c], r)
+    for c, r in REFERENCIA['categoricas'].items():
+        filas[c] = _psi_categorica(df[c], r)
+    variables = {k: {'psi': round(v, 4), 'nivel': _nivel(v)} for k, v in filas.items() if v is not None}
+    return {'disponible': True, 'metrica': 'PSI frente al entrenamiento', 'umbrales': {'estable': '<0,10',
+            'moderado': '0,10-0,25', 'significativo': '>0,25'}, 'variables': variables,
+            'alerta_desvio': any(v['nivel'] == 'desvio significativo' for v in variables.values())}
 
 @app.middleware('http')
 async def monitorear(request, call_next):
@@ -156,27 +218,28 @@ async def monitorear(request, call_next):
         codigo = response.status_code
         return response
     finally:
-        ms = (time.perf_counter()-inicio)*1000
-        with monitor_lock:
-            stats['solicitudes'] += 1
-            stats['suma_ms'] += ms
-            stats['incorrectas'] += int(400 <= codigo < 500)
-            stats['errores'] += int(codigo >= 500)
-            stats['explicaciones'] += int(ruta == '/explain' and codigo == 200)
-            actividad.append(dict(fecha_utc=datetime.now(timezone.utc).isoformat(),
-                                  endpoint=ruta, estado=codigo, latencia_ms=round(ms,2)))
+        ms = (time.perf_counter() - inicio) * 1000
+        with monitor_lock, _conexion() as con:
+            con.execute('INSERT INTO solicitudes(fecha_utc,endpoint,estado,latencia_ms) VALUES (?,?,?,?)',
+                        (datetime.now(timezone.utc).isoformat(), ruta, codigo, round(ms, 2)))
 
 @app.get('/monitor')
 def monitor():
-    with monitor_lock:
-        s = stats.copy()
-        historial = list(actividad)
-    n = s['predicciones']
-    return dict(modelo='MLP_Profunda_Dropout_alto_42', version=app.version,
-                estado='ok', umbral=CONFIG['umbral'], predicciones=n,
-                alertas=s['alertas'], porcentaje_alertas=100*s['alertas']/n if n else None,
-                score_medio=s['suma_scores']/n if n else None,
-                solicitudes=s['solicitudes'], incorrectas=s['incorrectas'], errores=s['errores'],
-                explicaciones=s['explicaciones'],
-                latencia_media_ms=s['suma_ms']/s['solicitudes'] if s['solicitudes'] else None,
-                actividad=historial, persistencia=False)
+    with monitor_lock, _conexion() as con:
+        sol = pd.read_sql('SELECT * FROM solicitudes', con)
+        pred = pd.read_sql('SELECT * FROM predicciones', con)
+        actividad = pd.read_sql('SELECT fecha_utc,endpoint,estado,latencia_ms FROM solicitudes ORDER BY id DESC LIMIT 100', con)
+    n = len(pred)
+    return dict(modelo='MLP_Profunda_Dropout_alto_42', version=app.version, estado='ok', umbral=CONFIG['umbral'],
+                predicciones=n, alertas=int(pred['alerta'].sum()) if n else 0,
+                porcentaje_alertas=float(100 * pred['alerta'].mean()) if n else None,
+                score_medio=float(pred['score'].mean()) if n else None,
+                referencia_entrenamiento=None if REFERENCIA is None else {
+                    'porcentaje_alertas': REFERENCIA['porcentaje_alertas_entrenamiento'],
+                    'score_medio': REFERENCIA['score_medio_entrenamiento']},
+                solicitudes=len(sol), incorrectas=int(((sol['estado'] >= 400) & (sol['estado'] < 500)).sum()),
+                errores=int((sol['estado'] >= 500).sum()),
+                explicaciones=int(((sol['endpoint'] == '/explain') & (sol['estado'] == 200)).sum()),
+                latencia_media_ms=float(sol['latencia_ms'].mean()) if len(sol) else None,
+                desvios=calcular_desvios(pred), actividad=actividad.to_dict('records'),
+                persistencia=True, almacenamiento=str(DB_PATH.relative_to(BASE)) if DB_PATH.is_relative_to(BASE) else 'externo')

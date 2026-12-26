@@ -1,0 +1,27 @@
+{
+  "semillas": [
+    42,
+    123,
+    2026
+  ],
+  "epocas": 40,
+  "paciencia": 7,
+  "batch": 1024,
+  "learning_rate": 0.0005,
+  "dropout": 0.3,
+  "l2": 0.0001,
+  "capas_densas": [
+    64,
+    32
+  ],
+  "dim_embeddings": {
+    "COD_GRADO": 3,
+    "GEN_ALU": 2,
+    "COD_DEPE": 4,
+    "RURAL_RBD": 2,
+    "COD_JOR": 2,
+    "COD_REG_RBD": 9,
+    "COD_REG_ALU": 9
+  },
+  "entradas_densas": 9
+}
